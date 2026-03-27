@@ -1,0 +1,14 @@
+# AI Software Builder Agent — Dependencies
+# Install with: pip install -r requirements.txt
+
+# Core agent framework
+crewai>=0.95.0
+
+# Web server
+flask>=3.0.0
+
+# HTTP requests (used by tools)
+requests>=2.32.0
+
+# Note: langchain-ollama is NOT required.
+# We use CrewAI's native LLM class pointing at Ollama's OpenAI-compatible endpoint.

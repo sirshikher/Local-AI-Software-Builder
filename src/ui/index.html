@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Software Builder</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:        #0d0f14;
+      --surface:   #13161e;
+      --surface2:  #1a1e2b;
+      --border:    #252a38;
+      --accent:    #7c6cff;
+      --accent2:   #c084fc;
+      --green:     #4ade80;
+      --red:       #f87171;
+      --yellow:    #facc15;
+      --text:      #e2e8f0;
+      --muted:     #64748b;
+      --radius:    14px;
+    }
+
+    html, body {
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Inter', sans-serif;
+      font-size: 15px;
+      line-height: 1.6;
+      overflow-x: hidden;
+    }
+
+    /* ── Animated gradient background ── */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background:
+        radial-gradient(ellipse 60% 40% at 20% 10%, rgba(124,108,255,.13) 0%, transparent 70%),
+        radial-gradient(ellipse 50% 40% at 80% 80%, rgba(192,132,252,.10) 0%, transparent 70%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .wrap {
+      position: relative;
+      z-index: 1;
+      max-width: 860px;
+      margin: 0 auto;
+      padding: 48px 24px 80px;
+    }
+
+    /* ── Header ── */
+    header { text-align: center; margin-bottom: 48px; }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(124,108,255,.15);
+      border: 1px solid rgba(124,108,255,.3);
+      border-radius: 999px;
+      padding: 4px 14px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--accent);
+      letter-spacing: .05em;
+      text-transform: uppercase;
+      margin-bottom: 20px;
+    }
+
+    h1 {
+      font-size: clamp(2rem, 5vw, 3.2rem);
+      font-weight: 700;
+      background: linear-gradient(135deg, #fff 30%, var(--accent2));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      line-height: 1.15;
+      margin-bottom: 14px;
+    }
+
+    .sub {
+      font-size: 1rem;
+      color: var(--muted);
+      max-width: 520px;
+      margin: 0 auto;
+    }
+
+    /* ── Card ── */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 28px;
+      margin-bottom: 24px;
+      transition: border-color .2s;
+    }
+    .card:focus-within { border-color: var(--accent); }
+
+    .card-label {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 12px;
+    }
+
+    textarea#goal {
+      width: 100%;
+      min-height: 130px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      color: var(--text);
+      font-family: 'Inter', sans-serif;
+      font-size: 15px;
+      resize: vertical;
+      padding: 14px 16px;
+      outline: none;
+      transition: border-color .2s, box-shadow .2s;
+      line-height: 1.6;
+    }
+    textarea#goal::placeholder { color: var(--muted); }
+    textarea#goal:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(124,108,255,.15);
+    }
+
+    /* ── Example chips ── */
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 14px;
+    }
+
+    .chip {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 5px 14px;
+      font-size: 12.5px;
+      color: var(--muted);
+      cursor: pointer;
+      transition: all .2s;
+      user-select: none;
+    }
+    .chip:hover {
+      border-color: var(--accent);
+      color: var(--text);
+      background: rgba(124,108,255,.1);
+    }
+
+    /* ── Build button ── */
+    .btn-wrap { display: flex; justify-content: center; margin: 8px 0 24px; }
+
+    #buildBtn {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      padding: 14px 36px;
+      font-family: 'Inter', sans-serif;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity .2s, transform .15s, box-shadow .2s;
+      box-shadow: 0 4px 24px rgba(124,108,255,.35);
+    }
+    #buildBtn:hover:not(:disabled) {
+      opacity: .9;
+      transform: translateY(-1px);
+      box-shadow: 0 6px 30px rgba(124,108,255,.5);
+    }
+    #buildBtn:disabled {
+      opacity: .5;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .spinner {
+      width: 16px; height: 16px;
+      border: 2px solid rgba(255,255,255,.3);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin .7s linear infinite;
+      display: none;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Console ── */
+    #consoleWrap {
+      display: none;
+      animation: fadeIn .3s ease;
+    }
+    @keyframes fadeIn { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:none; } }
+
+    .console-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+    .console-header .label { font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+
+    .status-dot {
+      display: inline-block;
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 0 3px rgba(124,108,255,.25);
+      animation: pulse 1.2s ease infinite;
+    }
+    .status-dot.done { background: var(--green); box-shadow: 0 0 0 3px rgba(74,222,128,.2); animation: none; }
+    .status-dot.error { background: var(--red); box-shadow: 0 0 0 3px rgba(248,113,113,.2); animation: none; }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+
+    #console {
+      background: #0a0c10;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px 18px;
+      height: 360px;
+      overflow-y: auto;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12.5px;
+      line-height: 1.7;
+      scroll-behavior: smooth;
+    }
+
+    .log-line { display: block; white-space: pre-wrap; word-break: break-all; }
+    .log-ok   { color: var(--green); }
+    .log-err  { color: var(--red); }
+    .log-warn { color: var(--yellow); }
+    .log-info { color: #94a3b8; }
+
+    /* ── Result card ── */
+    #resultWrap {
+      display: none;
+      animation: fadeIn .4s ease;
+    }
+
+    .result-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .result-icon {
+      width: 40px; height: 40px;
+      border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 20px;
+      background: rgba(74,222,128,.12);
+      border: 1px solid rgba(74,222,128,.25);
+    }
+    .result-icon.fail { background: rgba(248,113,113,.12); border-color: rgba(248,113,113,.25); }
+
+    #fileList { list-style: none; }
+    #fileList li {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 14px;
+      border-radius: 8px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      margin-bottom: 8px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 13px;
+    }
+    #fileList li .fname { color: var(--text); }
+    #fileList li .fsize { color: var(--muted); font-size: 11px; }
+
+    .rebuild-btn {
+      background: transparent;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--muted);
+      padding: 9px 20px;
+      font-family: 'Inter', sans-serif;
+      font-size: 13px;
+      cursor: pointer;
+      transition: all .2s;
+      margin-top: 16px;
+    }
+    .rebuild-btn:hover { border-color: var(--accent); color: var(--text); }
+
+    /* scrollbar */
+    #console::-webkit-scrollbar { width: 5px; }
+    #console::-webkit-scrollbar-track { background: transparent; }
+    #console::-webkit-scrollbar-thumb { background: var(--border); border-radius: 999px; }
+  </style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- Header -->
+  <header>
+    <div class="badge">🤖 Powered by CrewAI + Ollama</div>
+    <h1>AI Software Builder</h1>
+    <p class="sub">Describe any project — CLI app, web app, API, script — and watch the AI agents design, build, test, and document it for you.</p>
+  </header>
+
+  <!-- Input card -->
+  <div class="card">
+    <div class="card-label">📝 What do you want to build?</div>
+    <textarea id="goal" placeholder="E.g. A Python CLI todo app that stores tasks in SQLite, with add / done / list / delete commands..."></textarea>
+    <div class="chips" id="chips"></div>
+  </div>
+
+  <!-- Build button -->
+  <div class="btn-wrap">
+    <button id="buildBtn" onclick="startBuild()">
+      <div class="spinner" id="spinner"></div>
+      <span id="btnLabel">🚀 Build It</span>
+    </button>
+  </div>
+
+  <!-- Console -->
+  <div id="consoleWrap">
+    <div class="console-header">
+      <span class="label">🔧 Agent Console</span>
+      <span class="status-dot" id="dot"></span>
+    </div>
+    <div id="console"></div>
+  </div>
+
+  <!-- Result -->
+  <div id="resultWrap" style="margin-top:24px;">
+    <div class="card">
+      <div class="result-header">
+        <div class="result-icon" id="resultIcon">✅</div>
+        <div>
+          <div style="font-weight:600;font-size:16px;" id="resultTitle">Build Complete!</div>
+          <div style="color:var(--muted);font-size:13px;" id="resultSub">The agents have finished building your project.</div>
+        </div>
+      </div>
+      <div class="card-label">📁 Generated Files</div>
+      <ul id="fileList"></ul>
+      <button class="rebuild-btn" onclick="reset()">← Build another project</button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  const EXAMPLES = [
+    "A Python CLI password manager stored in encrypted JSON",
+    "A FastAPI REST API for a bookstore with CRUD endpoints",
+    "A Python web scraper that exports results to CSV",
+    "A CLI Pomodoro timer with session tracking",
+    "A simple Python chat server using sockets",
+    "A Markdown to HTML converter CLI tool",
+  ];
+
+  // Render chips
+  const chipsEl = document.getElementById("chips");
+  EXAMPLES.forEach(ex => {
+    const c = document.createElement("div");
+    c.className = "chip";
+    c.textContent = ex;
+    c.onclick = () => { document.getElementById("goal").value = ex; };
+    chipsEl.appendChild(c);
+  });
+
+  function classifyLine(line) {
+    if (/✅|success|saved|done/i.test(line)) return "log-ok";
+    if (/❌|error|fatal|traceback|exception/i.test(line)) return "log-err";
+    if (/⚠️|warn|warning/i.test(line)) return "log-warn";
+    return "log-info";
+  }
+
+  function appendLog(text, cls) {
+    const el = document.getElementById("console");
+    const span = document.createElement("span");
+    span.className = `log-line ${cls || classifyLine(text)}`;
+    span.textContent = text;
+    el.appendChild(span);
+    el.appendChild(document.createTextNode("\n"));
+    el.scrollTop = el.scrollHeight;
+  }
+
+  function startBuild() {
+    const goal = document.getElementById("goal").value.trim();
+    if (!goal) {
+      document.getElementById("goal").focus();
+      return;
+    }
+
+    // UI: building state
+    document.getElementById("buildBtn").disabled = true;
+    document.getElementById("spinner").style.display = "block";
+    document.getElementById("btnLabel").textContent = "Building…";
+    document.getElementById("consoleWrap").style.display = "block";
+    document.getElementById("resultWrap").style.display = "none";
+    document.getElementById("console").innerHTML = "";
+    document.getElementById("dot").className = "status-dot";
+
+    appendLog(`🏗  Starting build for: "${goal.substring(0, 80)}${goal.length > 80 ? '…' : ''}"`, "log-info");
+    appendLog("", "log-info");
+
+    fetch("/build", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ goal }),
+    }).then(res => {
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+
+      function pump() {
+        reader.read().then(({ done, value }) => {
+          if (done) return;
+          buffer += decoder.decode(value, { stream: true });
+          const parts = buffer.split("\n\n");
+          buffer = parts.pop();
+          parts.forEach(part => {
+            const line = part.replace(/^data: /, "").trim();
+            if (!line) return;
+            if (line === "__DONE__") { onDone(true); return; }
+            if (line === "__ERROR__") { onDone(false); return; }
+            appendLog(line);
+          });
+          pump();
+        });
+      }
+      pump();
+    }).catch(err => {
+      appendLog(`❌ Connection error: ${err}`, "log-err");
+      onDone(false);
+    });
+  }
+
+  function onDone(success) {
+    const dot = document.getElementById("dot");
+    dot.className = `status-dot ${success ? "done" : "error"}`;
+    document.getElementById("spinner").style.display = "none";
+    document.getElementById("buildBtn").disabled = false;
+    document.getElementById("btnLabel").textContent = "🚀 Build It";
+
+    appendLog("", "log-info");
+    appendLog(success ? "✅ Build complete!" : "❌ Build finished with errors. Check console above.", success ? "log-ok" : "log-err");
+
+    // Show result
+    document.getElementById("resultWrap").style.display = "block";
+    const icon = document.getElementById("resultIcon");
+    icon.textContent = success ? "✅" : "⚠️";
+    icon.className = `result-icon${success ? "" : " fail"}`;
+    document.getElementById("resultTitle").textContent = success ? "Build Complete!" : "Build Finished with Errors";
+    document.getElementById("resultSub").textContent = success
+      ? "Your project has been built and is ready in output_app/."
+      : "Some steps may have failed. Review the console output above.";
+
+    if (success) fetchFiles();
+
+    document.getElementById("resultWrap").scrollIntoView({ behavior: "smooth" });
+  }
+
+  function fetchFiles() {
+    fetch("/files").then(r => r.json()).then(data => {
+      const list = document.getElementById("fileList");
+      list.innerHTML = "";
+      (data.files || []).forEach(f => {
+        const li = document.createElement("li");
+        const sizeStr = f.size > 1024 ? `${(f.size/1024).toFixed(1)} KB` : `${f.size} B`;
+        li.innerHTML = `<span class="fname">📄 ${f.name}</span><span class="fsize">${sizeStr}</span>`;
+        list.appendChild(li);
+      });
+    });
+  }
+
+  function reset() {
+    document.getElementById("goal").value = "";
+    document.getElementById("consoleWrap").style.display = "none";
+    document.getElementById("resultWrap").style.display = "none";
+    document.getElementById("console").innerHTML = "";
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    setTimeout(() => document.getElementById("goal").focus(), 400);
+  }
+</script>
+</body>
+</html>
