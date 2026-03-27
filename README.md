@@ -16,6 +16,9 @@ A fully **local, privacy-first** AI agent that builds complete Python projects f
 - 🔒 **100% local**: Uses `qwen2.5-coder:3b` (or any Ollama model) — no LiteLLM
 
 ---
+<img width="477" height="725" alt="Screenshot 2026-03-28 at 12 18 14 AM" src="https://github.com/user-attachments/assets/d2b2b91c-a5a0-4bfe-86d6-318a01a7f709" />
+
+---
 
 ## 📋 Prerequisites
 
