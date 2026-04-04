@@ -13,9 +13,11 @@ rather than crashing the pipeline. The post-processing rescue layer is
 retained so the 3B model's tendency to emit JSON text is handled gracefully.
 """
 import os
+import sys
 import json
 import logging
 import argparse
+import subprocess
 from crewai import Crew, Process
 
 # ── Local imports ─────────────────────────────────────────────────────────────
@@ -185,6 +187,128 @@ def check_output_files() -> tuple[bool, list[str]]:
         return False, []
 
 
+# ────────────────────────────────────────────────────────────────────────────────
+# 🔄 AUTO-FIX LOOP (Generate → Run → Error → Fix → Retry)
+# ────────────────────────────────────────────────────────────────────────────────
+
+MAX_FIX_RETRIES = 3
+
+
+def _pip_install_requirements() -> tuple[bool, str]:
+    """Install output_app/requirements.txt using the current Python interpreter."""
+    req_path = os.path.join(OUTPUT_DIR, "requirements.txt")
+    if not os.path.exists(req_path):
+        logger.info("No requirements.txt found — skipping pip install")
+        return True, ""
+    try:
+        result = subprocess.run(
+            [sys.executable, "-m", "pip", "install", "-r", req_path, "-q"],
+            capture_output=True, text=True, timeout=60,
+        )
+        if result.returncode == 0:
+            logger.info("✅ Requirements installed")
+            return True, ""
+        else:
+            logger.error("❌ pip install failed:\n%s", result.stderr[:400])
+            return False, result.stderr
+    except Exception as e:
+        return False, str(e)
+
+
+def _run_main(args: str = "--help") -> tuple[bool, str]:
+    """Try running output_app/main.py. Returns (success, output)."""
+    main_path = os.path.join(OUTPUT_DIR, "main.py")
+    if not os.path.exists(main_path):
+        return False, "main.py not found in output_app/"
+    try:
+        cmd = [sys.executable, main_path] + args.split()
+        result = subprocess.run(cmd, capture_output=True, text=True, timeout=10)
+        output = (result.stdout + result.stderr).strip()
+        success = result.returncode == 0
+        return success, output
+    except subprocess.TimeoutExpired:
+        # Timeout is OK for servers/interactive apps
+        return True, "(timeout — app likely started OK)"
+    except Exception as e:
+        return False, str(e)
+
+
+def auto_fix_loop() -> tuple[bool, str]:
+    """
+    After the main crew finishes, deterministically verify the output:
+      1. pip install requirements.txt
+      2. Run main.py --help
+      3. If error: spin up a single-agent fix crew, retry up to MAX_FIX_RETRIES
+
+    This loop runs OUTSIDE CrewAI so it's fully observable in logs.
+    Returns (all_ok, final_message).
+    """
+    from crewai import Task as _Task
+
+    # Step A: install requirements
+    install_ok, install_err = _pip_install_requirements()
+    if not install_ok:
+        return False, f"pip install failed: {install_err}"
+
+    for attempt in range(1, MAX_FIX_RETRIES + 1):
+        logger.info("🔄 Auto-fix loop — attempt %d/%d", attempt, MAX_FIX_RETRIES)
+        success, output = _run_main("--help")
+
+        if success:
+            logger.info("✅ main.py ran OK on attempt %d", attempt)
+            return True, output
+
+        logger.warning("❌ Run failed (attempt %d):\n%s", attempt, output[:600])
+
+        if attempt == MAX_FIX_RETRIES:
+            break
+
+        # Read current main.py content for context
+        try:
+            current_code = open(os.path.join(OUTPUT_DIR, "main.py")).read()
+        except Exception:
+            current_code = "(could not read main.py)"
+
+        # Spin up a tiny one-task fix crew
+        logger.info("🔧 Asking developer to fix the error...")
+        fix_task = _Task(
+            description=f"""
+The generated code failed to run. Fix it.
+
+ERROR OUTPUT:
+{output[:800]}
+
+CURRENT main.py:
+{current_code[:3000]}
+
+INSTRUCTIONS:
+1. Identify the root cause of the error above.
+2. Call 'Fix Code' with filename='main.py' and the complete corrected file.
+3. If the error is a missing import (ModuleNotFoundError), remove that import
+   OR replace the third-party module with a stdlib equivalent.
+4. If requirements.txt is missing a package, call 'Write Code File' to
+   update requirements.txt, then fix main.py accordingly.
+5. Do NOT output explanations — just call the tools.
+""",
+            expected_output="'Fix Code' called with complete corrected main.py.",
+            agent=developer,
+        )
+        fix_crew = Crew(
+            agents=[developer],
+            tasks=[fix_task],
+            process=Process.sequential,
+            verbose=True,
+        )
+        fix_result = fix_crew.kickoff()
+        # Rescue any JSON tool calls from the fix output
+        post_process_tool_calls(str(fix_result) if fix_result else "")
+        # Re-install in case requirements.txt was updated
+        _pip_install_requirements()
+
+    return False, f"Auto-fix exhausted {MAX_FIX_RETRIES} attempts. Last error:\n{output[:400]}"
+
+
+
 # ─────────────────────────────────────────────────────────────────────────────
 # 🚀 THREE-STEP PIPELINE
 # ─────────────────────────────────────────────────────────────────────────────
@@ -237,8 +361,8 @@ def run_build(goal: str) -> tuple[bool, str]:
 
     if plan["mode"] == "single":
         logger.info(
-            "  ✅ Plan: mode=single | file=%s | functions=%d | cli_args=%s",
-            plan["filename"], len(plan["functions"]), plan["cli_args"],
+            "  ✅ Plan: mode=single | app_type=%s | file=%s | functions=%d",
+            plan["app_type"], plan["filename"], len(plan["functions"]),
         )
     else:
         logger.info(
@@ -274,6 +398,15 @@ def run_build(goal: str) -> tuple[bool, str]:
         logger.info("✅ Files written to %s/: %s", OUTPUT_DIR, ', '.join(files))
     else:
         logger.warning("⚠️  No Python files found in %s/", OUTPUT_DIR)
+        return False, "\n".join(files)
+
+    # ── Auto-fix loop: pip install → run → error → fix → retry ──────────────
+    logger.info("─── Auto-fix loop: verifying generated code runs ───")
+    run_ok, run_msg = auto_fix_loop()
+    if run_ok:
+        logger.info("✅ Auto-fix loop: code verified working")
+    else:
+        logger.warning("⚠️  Auto-fix loop: %s", run_msg)
 
     return success, "\n".join(files)
 

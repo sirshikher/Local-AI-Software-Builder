@@ -33,11 +33,11 @@ class ArchitecturePlan(TypedDict):
     """
     project: str           # The original user goal
     mode: str              # "single" | "multi"
+    app_type: str          # "web" | "cli"
 
     # ── Single-file mode fields ──────────────────────────────────────────
     filename: str          # Always "main.py" in single mode
     functions: list[FunctionSpec]   # Max 6 — all go inside filename
-    cli_args: list[str]             # e.g. ["--create", "--list", "--delete"]
     requirements: list[str]         # pip packages needed, e.g. ["requests"]
 
     # ── Multi-file mode fields ───────────────────────────────────────────
@@ -51,12 +51,12 @@ SINGLE_FILE_SCHEMA_EXAMPLE = """\
 {
   "project": "<user goal>",
   "mode": "single",
+  "app_type": "cli",
   "filename": "main.py",
   "functions": [
-    {"name": "main", "description": "Entry point, parses CLI args"},
+    {"name": "main", "description": "Entry point"},
     {"name": "create_note", "description": "Creates and stores a note"}
   ],
-  "cli_args": ["--create", "--list", "--delete"],
   "requirements": [],
   "files": []
 }"""
@@ -65,14 +65,14 @@ MULTI_FILE_SCHEMA_EXAMPLE = """\
 {
   "project": "<user goal>",
   "mode": "multi",
+  "app_type": "web",
   "filename": "main.py",
   "functions": [],
-  "cli_args": [],
   "requirements": [],
   "files": [
     {
       "filename": "main.py",
-      "description": "CLI entry point",
+      "description": "Main entry point",
       "functions": [{"name": "main", "description": "Entry point"}]
     },
     {

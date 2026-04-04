@@ -59,6 +59,8 @@ RULES:
 2. No markdown fences (no ```json). No explanations. No prose.
 3. All string values must use only ASCII characters.
 4. Your response must be parseable by Python's json.loads().
+5. The project MUST be implemented in Python. NEVER use Node.js, Express, etc. Use a Python web framework (like Flask) for any HTML/web apps.
+6. You MUST set "app_type" to "web" if this is a web, HTTP, server, or HTML app. Set it to "cli" for terminal tools.
 """,
         expected_output=(
             "A single valid JSON object matching the ArchitecturePlan schema. "
@@ -88,13 +90,27 @@ def create_dev_tasks(
             f"    - {fn['name']}: {fn['description']}"
             for fn in plan["functions"]
         )
-        files_instruction = (
-            f"Write ONE file: {plan['filename']}\n"
-            f"It must contain these functions:\n{fn_list}\n"
-            f"CLI args to support: {', '.join(plan['cli_args']) or 'none'}\n"
-            f"pip requirements: {', '.join(plan['requirements']) or 'none (stdlib only)'}"
+        req_str = ', '.join(plan['requirements']) if plan['requirements'] else 'none (stdlib only)'
+        
+        type_instruction = (
+            "  - APP TYPE: WEB. You must build a web server (e.g., using Flask). Do NOT use argparse or write a terminal script.\n"
+            if plan['app_type'] == 'web' else
+            "  - APP TYPE: CLI. You must build a command-line script (e.g., using argparse). Do not run a web server.\n"
         )
-        expected_files = [plan["filename"]]
+        
+        files_instruction = (
+            f"Write TWO files:\n"
+            f"\n"
+            f"FILE 1: {plan['filename']}\n"
+            f"  - Must contain these functions:\n{fn_list}\n"
+            f"{type_instruction}"
+            f"\n"
+            f"FILE 2: requirements.txt\n"
+            f"  - List every third-party pip package imported in {plan['filename']}.\n"
+            f"  - Based on plan requirements: {req_str}\n"
+            f"  - One package per line. No version pins needed. Leave empty if stdlib only.\n"
+        )
+        expected_files = [plan["filename"], "requirements.txt"]
     else:
         file_blocks = []
         for f in plan["files"]:
@@ -103,8 +119,12 @@ def create_dev_tasks(
                 for fn in f["functions"]
             )
             file_blocks.append(f"  {f['filename']} ({f['description']}):\n{fns}")
-        files_instruction = "Write these files:\n" + "\n".join(file_blocks)
-        expected_files = [f["filename"] for f in plan["files"]]
+        req_str = ', '.join(plan['requirements']) if plan['requirements'] else 'none'
+        files_instruction = (
+            "Write these files:\n" + "\n".join(file_blocks) +
+            f"\n\nALSO write requirements.txt listing all pip packages: {req_str}"
+        )
+        expected_files = [f["filename"] for f in plan["files"]] + ["requirements.txt"]
 
     developer_task = Task(
         description=f"""
@@ -135,15 +155,21 @@ Expected files to write: {expected_files}
 
     tester_task = Task(
         description="""
-Test the application to ensure it runs without syntax or import errors.
+Test the application to ensure it actually runs without errors.
 
-Steps:
-1. Call 'List Output Files' to see what was written.
-2. Call 'Run Python File' with filename='main.py' and args='--help'.
-3. If it crashes: call 'Read Code File' to inspect, then 'Fix Code' to repair.
-4. Re-run until it succeeds or 3 attempts are exhausted.
+Steps (in order — do not skip any):
+1. Call 'List Output Files' to confirm main.py and requirements.txt exist.
+2. Call 'Install Requirements' to install all pip packages from requirements.txt.
+3. Call 'Run Python File' with filename='main.py' and args='--help'.
+4. If it fails with ModuleNotFoundError or ImportError:
+   a. Call 'Read Code File' on main.py to find the bad import.
+   b. Call 'Fix Code' to remove or replace the bad import with a stdlib alternative.
+   c. Re-run step 2-3 until it succeeds.
+5. Report success or the final error clearly.
+
+Max 3 fix attempts.
 """,
-        expected_output="Test result confirming 'python main.py --help' ran successfully, or a clear error report.",
+        expected_output="Confirmation that 'python main.py --help' ran without errors, or a clear final error report after 3 attempts.",
         agent=tester,
         context=[developer_task],
     )

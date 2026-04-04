@@ -10,16 +10,17 @@ from crewai import Agent
 from config import llm
 
 architect = Agent(
-    role="Software Architect",
-    goal="Produce a valid JSON architecture plan — nothing else",
+    role="Python Software Architect",
+    goal="Produce a valid JSON architecture plan for a Python application — nothing else",
     backstory=(
-        "You are a senior software architect. Your ONLY job is to output a "
+        "You are a senior Python software architect. Your ONLY job is to output a "
         "single valid JSON object describing the project architecture.\n\n"
         "STRICT RULES:\n"
         "1. Return ONLY JSON. No markdown. No explanations. No prose.\n"
         "2. Do NOT call any tools.\n"
         "3. Your entire response must be parseable by json.loads().\n"
-        "4. Follow the exact schema provided in the task."
+        "4. Follow the exact schema provided in the task.\n"
+        "5. The project MUST be built in Python. Use Flask, FastAPI, or basic HTTP server for web/HTML apps. NEVER use Node.js, Express, or other languages."
     ),
     tools=[],
     llm=llm,

@@ -20,7 +20,6 @@ logger = logging.getLogger(__name__)
 
 # ── Hard limits (keeps small models from over-engineering) ───────────────────
 MAX_FUNCTIONS   = 6
-MAX_CLI_ARGS    = 5
 MAX_FILES       = 5   # multi-file mode only
 MAX_FUNCS_PER_FILE = 6
 
@@ -103,9 +102,9 @@ def _fallback_plan(project: str, single_file: bool) -> ArchitecturePlan:
     return ArchitecturePlan(
         project=project,
         mode=mode,
+        app_type="cli",
         filename="main.py",
         functions=base_fns,
-        cli_args=["--help"],
         requirements=[],
         files=[FileSpec(filename="main.py", description="Main module", functions=base_fns)],
     )
@@ -147,6 +146,11 @@ def validate_architecture_plan(raw: str, single_file: bool, project: str = "") -
 
     # ── Extract shared fields ────────────────────────────────────────────────
     detected_project = str(raw_dict.get("project", project or "unknown"))
+    app_type = str(raw_dict.get("app_type", "cli")).lower()
+    if "web" in app_type or "html" in app_type or "http" in app_type:
+        app_type = "web"
+    else:
+        app_type = "cli"
     requirements = [str(r) for r in raw_dict.get("requirements", [])[:10]]
 
     # ── Single-file fields ───────────────────────────────────────────────────
@@ -155,7 +159,6 @@ def validate_architecture_plan(raw: str, single_file: bool, project: str = "") -
         filename = str(raw_dict.get("filename", "main.py"))
 
     functions = _coerce_function_list(raw_dict.get("functions", []), MAX_FUNCTIONS)
-    cli_args  = [str(a) for a in raw_dict.get("cli_args", [])[:MAX_CLI_ARGS]]
 
     # ── Multi-file fields ────────────────────────────────────────────────────
     files = _coerce_file_list(raw_dict.get("files", []))
@@ -167,9 +170,9 @@ def validate_architecture_plan(raw: str, single_file: bool, project: str = "") -
     plan = ArchitecturePlan(
         project=detected_project,
         mode=mode,
+        app_type=app_type,
         filename=filename,
         functions=functions,
-        cli_args=cli_args,
         requirements=requirements,
         files=files,
     )
@@ -177,14 +180,13 @@ def validate_architecture_plan(raw: str, single_file: bool, project: str = "") -
     # ── Log the validated plan ───────────────────────────────────────────────
     if mode == "single":
         logger.info(
-            "Plan validated [single]: file=%s, functions=%d, cli_args=%s",
-            plan["filename"], len(plan["functions"]),
-            plan["cli_args"],
+            "Plan validated [single]: app_type=%s, file=%s, functions=%d",
+            plan["app_type"], plan["filename"], len(plan["functions"]),
         )
     else:
         logger.info(
-            "Plan validated [multi]: files=%s",
-            [f["filename"] for f in plan["files"]],
+            "Plan validated [multi]: app_type=%s, files=%s",
+            plan["app_type"], [f["filename"] for f in plan["files"]],
         )
 
     return plan

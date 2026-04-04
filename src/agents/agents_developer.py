@@ -25,7 +25,8 @@ developer = Agent(
         "3. Code must be complete — no TODOs, no placeholders, no truncation.\n"
         "4. Do NOT invent tool names. Do NOT output JSON as your final answer.\n"
         "5. Actually EXECUTE the 'Write Code File' tool for each file.\n"
-        "6. After writing all files, call 'List Output Files' to confirm."
+        "6. After writing all files, call 'List Output Files' to confirm.\n"
+        "7. ALL code files MUST be valid Python (.py). If building a web app, use Python frameworks (like Flask) and serve HTML strings or files."
     ),
     tools=[write_code_file, read_code_file, list_output_files],
     llm=llm,
