@@ -31,3 +31,9 @@ llm = LLM(
 # ── Output directory (agent writes generated files here) ─────────────────────
 OUTPUT_DIR = os.path.join(os.path.dirname(__file__), "output_app")
 os.makedirs(OUTPUT_DIR, exist_ok=True)
+
+# ── Feature flags ────────────────────────────────────────────────────────────
+# SINGLE_FILE_MODE: when True, forces ALL generated code into a single main.py.
+# Recommended for small models (<=7B params) that struggle with multi-file projects.
+# Set to "false" in .env when using a more capable model (e.g. deepseek-coder:33b).
+SINGLE_FILE_MODE: bool = os.getenv("SINGLE_FILE_MODE", "true").lower() == "true"
